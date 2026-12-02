@@ -7,8 +7,8 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
 const base = process.argv[2] || 'http://localhost:8787';
-const WALLET = process.env.DEMO_WALLET || 'F34Pd6DgZKE6iRDe5CRLauHSaonkqxZHv9dSjsR7syJd';
-const TOKEN = process.env.DEMO_TOKEN || 'Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk';
+const WALLET = process.env.DEMO_WALLET || 'Ew58rptSs81EDh1BCGzdbuZjmowfADzHgf4cNKrgoeNP';
+const TOKEN = process.env.DEMO_TOKEN || '2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM';
 const OUT = 'docs/demo';
 const FR = path.join('/tmp', `haircut-frames-${Date.now()}`);
 mkdirSync(OUT, { recursive: true });

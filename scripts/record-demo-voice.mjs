@@ -9,8 +9,8 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 const base = process.argv[2] || 'http://localhost:8787';
-const WALLET = process.env.DEMO_WALLET || 'F34Pd6DgZKE6iRDe5CRLauHSaonkqxZHv9dSjsR7syJd';
-const TOKEN = process.env.DEMO_TOKEN || 'Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk';
+const WALLET = process.env.DEMO_WALLET || 'Ew58rptSs81EDh1BCGzdbuZjmowfADzHgf4cNKrgoeNP';
+const TOKEN = process.env.DEMO_TOKEN || '2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM';
 const TTS = process.env.TTS_BIN || 'edge-tts';
 const VOICE = process.env.TTS_VOICE || 'en-US-AndrewNeural';
 const RATE = process.env.TTS_RATE || '-4%';
@@ -22,26 +22,34 @@ mkdirSync(FR, { recursive: true });
 mkdirSync(AUD, { recursive: true });
 
 // ---- TTS ----
+const speedSegments = [];
+let recording = false;
 const spoken = (s) => s
   .replace(/<[^>]+>/g, '')
   .replace(/\$([\d.]+)k\b/g, '$$$1 thousand')
   .replace(/\$([\d.]+)M\b/g, '$$$1 million')
   .replace(/\$([\d,]+)\.\d\d\b/g, '$$$1')
+  .replace(/\b24h\b/g, 'twenty-four hour')
+  .replace(/~\s*/g, 'about ')
   .replace(/−/g, 'minus ');
 function synth(text) {
   const t = spoken(text);
   const file = path.join(AUD, createHash('sha1').update(`${VOICE}|${RATE}|${t}`).digest('hex') + '.mp3');
+  const synthStart = Date.now() / 1000;
   for (let i = 0; !(existsSync(file) && statSync(file).size > 0); i++) {
     try { execFileSync(TTS, ['-v', VOICE, `--rate=${RATE}`, '-t', t, '--write-media', file], { stdio: 'ignore' }); }
     catch (e) { if (i >= 4) throw e; execFileSync('sleep', [String(2 + i * 2)]); }
   }
+  // nothing changes on screen while we wait for the TTS service, so cut that time out of the video
+  const synthEnd = Date.now() / 1000;
+  if (recording && synthEnd - synthStart > 0.3) speedSegments.push({ from: synthStart, to: synthEnd, factor: 1000 });
   const dur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]).toString());
   return { file, dur, text: t };
 }
 
 const b = await launch({ width: 1440, height: 900 });
 const frames = [];
-const speedSegments = [];
+
 const voice = []; // {file, at (real time), dur, text}
 let n = 0;
 let stopTs = null;
@@ -62,7 +70,7 @@ const ui = {
   text: (sel) => b.evaluate(`document.querySelector(${JSON.stringify(sel)})?.innerText ?? ''`),
 };
 /** Start a narration line now; returns a promise that resolves when the line (plus a breath) is over. */
-function say(text, tail = 0.45) {
+function say(text, tail = 1.2) {
   const a = synth(text);
   voice.push({ ...a, at: now() });
   return sleep((a.dur + tail) * 1000);
@@ -108,6 +116,7 @@ async function fastForward(fn, factor) {
 try {
   await b.goto(`${base}/`);
   await b.evaluate(INJECT);
+  recording = true;
   await b.send('Page.startScreencast', { format: 'jpeg', quality: 85, maxWidth: 1440, maxHeight: 900, everyNthFrame: 1 });
 
   await ui.card('<h1>Haircut</h1><p>What your Solana bag is <span class="s">really</span> worth if you had to sell it now.</p><p style="font-size:20px;margin-top:26px">CoinGecko API · Solana RPC · Jupiter quotes</p>');
@@ -126,7 +135,7 @@ try {
   await b.evaluate(`document.querySelector('#wallet-form').requestSubmit()`);
 
   await ui.caption('Holdings from <b>Solana RPC</b> → prices, liquidity, holders and history from the <b>CoinGecko API</b> → live <b>Jupiter</b> sell quotes <em>(sped up)</em>');
-  await say("It pulls the holdings from Solana, prices everything with the CoinGecko API, then asks Jupiter for a live quote to sell each position. I sped this bit up.", 0.2);
+  await say("It pulls the holdings from Solana, prices everything with the CoinGecko API, then asks Jupiter for a live quote to sell each position. I sped this bit up.", 0.6);
   await fastForward(() => b.waitFor(`document.querySelector('#wallet-result table')`, 240000), 12);
   await sleep(500);
 
@@ -135,6 +144,10 @@ try {
   const stuck = await ui.text('#wallet-result .cards .card:nth-child(4) .v');
   await scene(`Marked at <em>${mark}</em> — but selling everything right now returns about <b>${sell}</b>.`,
     `Okay. This wallet's marked at ${mark}. But if you sold everything right now, you'd get about ${sell}.`);
+  const cut = await ui.text('#wallet-result .cards .card:nth-child(3) .v');
+  if (cut && cut !== '$0.00' && !cut.startsWith('−')) {
+    await scene(`About <em>${cut}</em> goes to price impact and fees on the way out.`, `So roughly ${cut} just... goes to price impact and fees on the way out.`);
+  }
   if (stuck && stuck !== '$0.00') {
     await scene(`<em>${stuck}</em> of it has <b>no live sell route at all</b>.`, `And ${stuck} of that... there's no way to sell it at all. No route.`);
   }
@@ -142,13 +155,13 @@ try {
   await scene('Every position gets exit cost, days-to-exit at 10% of daily volume, 30-day volatility, holder concentration and contract flags.',
     "For each position you get the exit cost, roughly how many days it'd take to get out, thirty-day volatility, how concentrated the holders are, and any contract red flags.");
 
-  const worst = await b.evaluate(`(() => { const rows=[...document.querySelectorAll('#wallet-result tr.row')]; const r = rows.find(r => r.querySelector('.g-E, .g-D')) || rows[0]; r.click(); return { sym: r.querySelector('.sym').innerText, grade: r.querySelector('.grade').innerText }; })()`);
+  const worst = await b.evaluate(`(() => { const rows=[...document.querySelectorAll('#wallet-result tr.row')]; const r = rows.find(r => r.querySelector('td.neg')) || rows.find(r => r.querySelector('.g-E, .g-D')) || rows[0]; r.click(); return { sym: r.querySelector('.sym').innerText, grade: r.querySelector('.grade').innerText }; })()`);
   await sleep(500);
   await b.evaluate(`document.querySelector('#wallet-result tr.detail:not(.hidden)')?.scrollIntoView({block:'center', behavior:'smooth'})`);
   const reasons = await b.evaluate(`[...document.querySelectorAll('#wallet-result tr.detail:not(.hidden) .reasons li')].map(l => l.innerText.replace(/^\\+?\\d+\\s*/, '')).slice(0,3)`);
   const sayReasons = reasons.slice(0, 3).map((r) => r.replace(/:.*$/, '')).join('. ');
-  await scene(`Why is <em>${worst.sym}</em> graded so low? Every point has a reason: ${reasons.map((x) => x.toLowerCase()).join('; ')}.`,
-    `Let's open the worst one. It gets ${/^[AEF]/.test(worst.grade) ? "an" : "a"} ${worst.grade}, and every point comes with a reason. ${sayReasons}.`);
+  await scene(`Why does <em>${worst.sym}</em> get a ${worst.grade}? Every point has a reason: ${reasons.map((x) => x.toLowerCase()).join('; ')}.`,
+    `Let's open ${worst.sym}. It gets ${/^[AEF]/.test(worst.grade) ? "an" : "a"} ${worst.grade}, and every point comes with a reason. ${sayReasons}.`);
   await scene('Contract checks (mint / freeze authority, Token-2022 extensions) are read straight from the mint account on <b>Solana</b>.',
     "The mint and freeze authority checks are read straight from the token's mint account on Solana.");
 
@@ -157,7 +170,7 @@ try {
   await b.evaluate(`document.querySelector('[data-tab=token]').click()`);
   await ui.caption('Before you buy: the <b>pre-trade sizer</b> quotes a sell at five sizes and measures each against the CoinGecko price.');
   const typing2 = ui.type('#mint', TOKEN, 18);
-  await say("Then there's the pre-trade sizer, for before you buy. It quotes a sell at five different sizes, and checks each one against the CoinGecko price.", 0.2);
+  await say("Then there's the pre-trade sizer, for before you buy. It quotes a sell at five different sizes, and checks each one against the CoinGecko price.", 0.6);
   await typing2;
   await ui.ring('#token-form .primary');
   await b.evaluate(`document.querySelector('#token-form').requestSubmit()`);
@@ -209,7 +222,7 @@ let total = 0;
 for (let i = 0; i < frames.length; i++) {
   const t = frames[i].ts;
   const next = i + 1 < frames.length ? frames[i + 1].ts : Math.max(t + 0.04, stopTs ?? t + 1);
-  const d = Math.max(0.001, (next - t) / factorAt(t));
+  const d = Math.max(0.001, outTime(next) - outTime(t));
   total += d;
   lines.push(`file '${frames[i].file}'`, `duration ${d.toFixed(4)}`);
 }
@@ -222,7 +235,8 @@ const silent = path.join(FR, 'silent.mp4');
 execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(FR, 'list.txt'), '-vf', 'fps=30,scale=1440:900:flags=lanczos,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', silent]);
 
 // ---- mix narration ----
-const timeline = voice.map((v) => ({ ...v, start: v === endVoice ? outTime(stopTs) + 0.4 : outTime(v.at) }));
+const endStart = total - endHold;
+const timeline = voice.map((v) => ({ ...v, start: v === endVoice ? endStart + 0.4 : outTime(v.at) }));
 const args = ['-y', '-loglevel', 'error', '-i', silent];
 timeline.forEach((v) => args.push('-i', v.file));
 const filt = timeline.map((v, i) => `[${i + 1}:a]aresample=48000,adelay=${Math.round(v.start * 1000)}:all=1[a${i}]`).join(';') +

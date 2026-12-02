@@ -18,7 +18,7 @@ Read-only by design: Haircut never asks you to sign anything.
 | **Pre-trade sizer** | **How it works** |
 | ![Pre-trade sizer](docs/screenshots/3-pre-trade-sizer.png) | ![Methodology](docs/screenshots/4-how-it-works.png) |
 
-In the example wallet above (a public trader wallet, scanned 1 Dec 2026), $18.5k of mark value turns into about $4.5k you could actually sell: 75% of the "value" sits in a token whose pool *claims* $14M of liquidity, while CoinGecko's token-level liquidity is near zero, it had no trades in 24h, mint and freeze authority are live and Jupiter has no route for it.
+In the example wallet above (a public trader wallet, scanned 2 Dec 2026 with the Pro API), $33.1k of mark value turns into about $30.4k you could actually sell: $2,673 (8.2%) goes to price impact and fees. The costliest exit is `pill`, where selling the whole position loses 21.1%. Haircut also reports positions with **no live route at all** separately, rather than guessing a price for them.
 
 ## Quick start
 
@@ -49,7 +49,7 @@ npm run test:live # plus live checks against CoinGecko, Solana RPC and Jupiter
 
 | `.env` | Host used | Notes |
 |---|---|---|
-| `COINGECKO_API_KEY=…`, `COINGECKO_API_PLAN=pro` | `pro-api.coingecko.com` + `x-cg-pro-api-key` | Hackathon Analyst key, Lite or any paid plan. Recommended: fastest (requests paced at 130 ms). |
+| `COINGECKO_API_KEY=…`, `COINGECKO_API_PLAN=pro` | `pro-api.coingecko.com` + `x-cg-pro-api-key` | Hackathon Analyst key, Lite or any paid plan. Recommended: a full wallet scan takes ~5 s. |
 | `COINGECKO_API_KEY=…`, `COINGECKO_API_PLAN=demo` | `api.coingecko.com` + `x-cg-demo-api-key` | Free Demo key. Paced to 30 calls/min. |
 | no key | `api.coingecko.com` (coins) + `api.geckoterminal.com` (onchain) | Keyless fallback so anyone can run the repo. GeckoTerminal is CoinGecko's onchain DEX API and returns the same JSON schema as the `/onchain` endpoints. Paced to 30 calls/min, so a wallet scan takes ~30–60 s. |
 

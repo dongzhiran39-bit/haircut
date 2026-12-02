@@ -1,7 +1,7 @@
 // Haircut front end: vanilla JS, no build step.
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const EXAMPLE_WALLET = 'F34Pd6DgZKE6iRDe5CRLauHSaonkqxZHv9dSjsR7syJd';
+const EXAMPLE_WALLET = 'Ew58rptSs81EDh1BCGzdbuZjmowfADzHgf4cNKrgoeNP';
 
 function usd(n, opts = {}) {
   if (n == null || !Number.isFinite(n)) return '<span class="muted">n/a</span>';
