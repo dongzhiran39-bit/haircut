@@ -1,0 +1,14 @@
+{
+  "name": "haircut",
+  "version": "0.1.0",
+  "description": "What your Solana bag is really worth if you had to sell it now. Exit-cost and liquidity risk for any Solana wallet, built on CoinGecko API data and live Jupiter quotes.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "scan": "node cli.js",
+    "test": "node --test test/",
+    "test:live": "LIVE=1 node --test test/"
+  }
+}

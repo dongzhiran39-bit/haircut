@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Haircut · what your Solana bag is really worth</title>
+  <link rel="icon" href="/favicon.svg" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="/favicon.svg" alt="" width="28" height="28" />
+      <div>
+        <h1>Haircut</h1>
+        <p class="tag">What your Solana bag is really worth if you had to sell it now.</p>
+      </div>
+    </div>
+    <span id="mode" class="pill" title="Where the market data comes from">…</span>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="wallet" role="tab">Wallet exit check</button>
+    <button class="tab" data-tab="token" role="tab">Pre-trade sizer</button>
+    <button class="tab" data-tab="method" role="tab">How it works</button>
+  </nav>
+
+  <main>
+    <section id="tab-wallet" class="panel active">
+      <form id="wallet-form" class="bar">
+        <input id="wallet" placeholder="Solana wallet address" autocomplete="off" spellcheck="false" />
+        <button type="button" id="phantom" class="ghost" title="Read your address from Phantom. Haircut never asks you to sign anything.">Use Phantom address</button>
+        <button type="submit" class="primary">Check exit cost</button>
+      </form>
+      <p class="hint">Read-only. Paste any address, or let Phantom fill in yours. Nothing is signed or sent.</p>
+      <div id="progress" class="progress hidden"><div class="fill"></div><span class="msg"></span></div>
+      <div id="wallet-error" class="error hidden"></div>
+      <div id="wallet-result"></div>
+    </section>
+
+    <section id="tab-token" class="panel">
+      <form id="token-form" class="bar">
+        <input id="mint" placeholder="Token mint address (e.g. JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN)" autocomplete="off" spellcheck="false" />
+        <input id="sizes" class="sizes" value="100,1000,10000,50000,250000" title="Trade sizes in USD, comma separated" />
+        <button type="submit" class="primary">Size it</button>
+      </form>
+      <p class="hint">Live Jupiter sell quotes at each size, measured against the CoinGecko price. Sizes in USD.</p>
+      <div id="token-loading" class="progress hidden"><div class="fill indeterminate"></div><span class="msg">Fetching quotes and CoinGecko data…</span></div>
+      <div id="token-error" class="error hidden"></div>
+      <div id="token-result"></div>
+    </section>
+
+    <section id="tab-method" class="panel method">
+      <h2>How Haircut gets its numbers</h2>
+      <ol>
+        <li><b>Holdings</b> come straight from Solana RPC: native SOL plus every SPL and Token-2022 account the wallet owns.</li>
+        <li><b>Mark value</b> uses CoinGecko's onchain token price for each mint (<code>/onchain/networks/solana/tokens/multi</code>).</li>
+        <li><b>Sell-all value</b> is a live Jupiter quote for selling the whole position into SOL, converted at CoinGecko's SOL price. The gap between mark and sell-all is the <b>exit haircut</b>: price impact, fees and any gap between the CoinGecko price and what the market will actually pay.</li>
+        <li><b>CPMM model</b> is a cross-check: the impact a constant-product pool holding CoinGecko's reported reserve would give. It is hidden when the token had no trades in 24h, because untraded reserves are often fake.</li>
+        <li><b>Days to exit</b> assumes you sell no more than 10% of CoinGecko's 24h volume per day.</li>
+        <li><b>Volatility</b> is 30-day realized volatility from CoinGecko daily prices (<code>/coins/{id}/market_chart</code>), or from the deepest pool's daily OHLCV for unlisted tokens. <b>1-day VaR 95%</b> uses a lognormal approximation and adds positions without diversification credit, so it is conservative.</li>
+        <li><b>Contract risk</b>: mint and freeze authority and Token-2022 extensions (permanent delegate, transfer fee) are read from the mint account on Solana. Holder concentration and the honeypot flag come from CoinGecko token info.</li>
+        <li><b>Grade</b> A to E is a transparent points table. Every point shows the reason behind it.</li>
+      </ol>
+      <p>Haircut does not invent numbers. If a quote or data point is unavailable it says so (for example <i>no route</i> or <i>n/a</i>), and those positions are kept out of the haircut total and shown separately.</p>
+    </section>
+  </main>
+
+  <footer>
+    <span>Market data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener"><b>CoinGecko API</b></a></span>
+    <span>Sell quotes by <a href="https://jup.ag" target="_blank" rel="noopener">Jupiter</a></span>
+    <span>Onchain reads via Solana RPC</span>
+    <span class="muted">Not financial advice.</span>
+  </footer>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
